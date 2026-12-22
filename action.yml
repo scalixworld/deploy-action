@@ -1,0 +1,77 @@
+name: 'Deploy to Scalix Cloud'
+description: 'Build and deploy web apps, Docker containers (Scalix Run), and serverless functions to Scalix Cloud from GitHub Actions.'
+author: 'Scalix World'
+
+branding:
+  icon: 'upload-cloud'
+  color: 'purple'
+
+inputs:
+  token:
+    description: 'Project-scoped Scalix API key (store in GitHub Secrets as SCALIX_TOKEN).'
+    required: true
+  path:
+    description: 'Path to the application directory to package, build, and deploy.'
+    required: false
+    default: '.'
+  mode:
+    description: 'Deployment mode: deploy (Scalix Build + Run), run (scalix-cloud run deploy), or function (scalix-cloud fn deploy).'
+    required: false
+    default: 'deploy'
+  service-name:
+    description: 'Optional service or function name (used with mode: run or function).'
+    required: false
+    default: ''
+  args:
+    description: 'Additional flags passed directly to the scalix-cloud CLI.'
+    required: false
+    default: ''
+  cli-version:
+    description: 'Version of the scalix-cloud CLI to install (default: latest).'
+    required: false
+    default: 'latest'
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Install Scalix Cloud CLI
+      shell: bash
+      run: npm install -g "scalix-cloud@${{ inputs.cli-version }}"
+
+    - name: Deploy to Scalix Cloud
+      shell: bash
+      env:
+        SCALIX_TOKEN: ${{ inputs.token }}
+        SCALIX_API_KEY: ${{ inputs.token }}
+        INPUT_MODE: ${{ inputs.mode }}
+        INPUT_PATH: ${{ inputs.path }}
+        INPUT_SERVICE_NAME: ${{ inputs.service-name }}
+        INPUT_ARGS: ${{ inputs.args }}
+      run: |
+        set -euo pipefail
+        case "$INPUT_MODE" in
+          deploy)
+            # shellcheck disable=SC2086
+            scalix-cloud deploy "$INPUT_PATH" $INPUT_ARGS
+            ;;
+          run)
+            NAME_FLAG=""
+            if [ -n "$INPUT_SERVICE_NAME" ]; then
+              NAME_FLAG="--name $INPUT_SERVICE_NAME"
+            fi
+            # shellcheck disable=SC2086
+            scalix-cloud run deploy $NAME_FLAG $INPUT_ARGS
+            ;;
+          function)
+            if [ -z "$INPUT_SERVICE_NAME" ]; then
+              echo "::error::service-name is required when mode is 'function'"
+              exit 1
+            fi
+            # shellcheck disable=SC2086
+            scalix-cloud fn deploy "$INPUT_SERVICE_NAME" --source "$INPUT_PATH" $INPUT_ARGS
+            ;;
+          *)
+            echo "::error::Unsupported mode '$INPUT_MODE' (expected: deploy, run, or function)"
+            exit 1
+            ;;
+        esac

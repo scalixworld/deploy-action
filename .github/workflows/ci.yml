@@ -1,0 +1,16 @@
+name: Action Smoke Check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate action.yml YAML
+        run: python3 -c "import yaml; d = yaml.safe_load(open('action.yml')); assert d['name'] and d['runs']['using'] == 'composite'; print('OK:', d['name'])"
+      - name: Verify scalix-cloud CLI installs cleanly
+        run: npm install -g scalix-cloud && scalix-cloud --version
